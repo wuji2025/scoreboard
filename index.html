@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>积分排行表</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #333; padding: 24px; }
+h1 { text-align: center; margin-bottom: 20px; font-size: 22px; color: #1a1a2e; }
+.toolbar { max-width: 1300px; margin: 0 auto 12px; display: flex; gap: 10px; justify-content: flex-end; }
+.toolbar button { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; }
+.btn-add { background: #4f46e5; color: #fff; }
+.btn-add:hover { background: #4338ca; }
+.btn-reset { background: #fff; color: #dc2626; border: 1px solid #fca5a5; }
+.btn-reset:hover { background: #fef2f2; }
+.btn-import { background: #fff; color: #4f46e5; border: 1px solid #a5b4fc; }
+.btn-import:hover { background: #eef2ff; }
+.btn-export { background: #fff; color: #059669; border: 1px solid #6ee7b7; }
+.btn-export:hover { background: #ecfdf5; }
+.table-wrap { max-width: 1300px; margin: 0 auto; overflow-x: auto; background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+th { background: #f8fafc; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; padding: 12px 8px; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
+td { padding: 6px 4px; border-bottom: 1px solid #f1f5f9; text-align: center; }
+tr:hover td { background: #f8fafc; }
+.col-seq { width: 48px; color: #94a3b8; font-size: 13px; }
+.col-name input { width: 90px; }
+.col-level input { width: 60px; }
+.col-score input { width: 64px; text-align: center; }
+.col-total { font-weight: 700; color: #4f46e5; font-size: 15px; width: 70px; }
+td input { border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px 4px; font-size: 13px; outline: none; transition: border-color 0.15s; }
+td input:hover { border-color: #a5b4fc; }
+td input:focus { border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,0.12); }
+td input.score-input { font-variant-numeric: tabular-nums; }
+.btn-del { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 18px; padding: 4px 8px; border-radius: 4px; line-height: 1; }
+.btn-del:hover { background: #fef2f2; }
+.empty-msg { text-align: center; color: #94a3b8; padding: 40px; }
+
+/* log */
+.log-section { max-width: 1300px; margin: 20px auto 0; }
+.log-header { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; padding: 8px 0; }
+.log-header h2 { font-size: 15px; color: #475569; }
+.log-header .arrow { font-size: 12px; color: #94a3b8; transition: transform 0.2s; }
+.log-header .arrow.open { transform: rotate(90deg); }
+.log-list { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); max-height: 260px; overflow-y: auto; font-size: 13px; display: none; }
+.log-list.show { display: block; }
+.log-item { padding: 7px 14px; border-bottom: 1px solid #f1f5f9; display: flex; gap: 8px; }
+.log-time { color: #94a3b8; white-space: nowrap; min-width: 130px; }
+.log-text { color: #334155; }
+.log-type-add { color: #059669; }
+.log-type-import { color: #4f46e5; }
+.log-type-del { color: #dc2626; }
+
+/* footer rules */
+.rules-section { max-width: 1300px; margin: 24px auto 0; background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); padding: 18px 24px; }
+.rules-section h3 { font-size: 14px; color: #475569; margin-bottom: 10px; }
+.rules-section table { min-width: auto; }
+.rules-section td { text-align: left; padding: 4px 12px; font-size: 13px; }
+.rules-section td:first-child { font-weight: 600; color: #4f46e5; white-space: nowrap; vertical-align: top; }
+.rules-section td:last-child { color: #64748b; }
+
+.import-info { max-width: 1300px; margin: 12px auto 0; font-size: 12px; color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<h1>积分排行表</h1>
+
+<div class="toolbar">
+  <button class="btn-import" onclick="handleImport()">导入事件 CSV</button>
+  <button class="btn-export" onclick="exportCSV()">导出完整数据</button>
+  <button class="btn-reset" onclick="resetAll()">清空数据</button>
+  <button class="btn-add" onclick="addRow()">+ 添加行</button>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th class="col-seq">序号</th>
+        <th>用户名称</th>
+        <th>等级</th>
+        <th>云顶</th>
+        <th>主宰</th>
+        <th>战域</th>
+        <th>熔火</th>
+        <th>争霸</th>
+        <th>巅峰</th>
+        <th>活跃度</th>
+        <th class="col-total">总分</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <div id="emptyMsg" class="empty-msg" style="display:none">暂无数据，点击「添加行」开始</div>
+</div>
+
+<input type="file" id="fileInput" accept=".csv" style="display:none" onchange="handleFile(event)">
+
+<!-- Log -->
+<div class="log-section">
+  <div class="log-header" onclick="toggleLog()">
+    <span class="arrow" id="logArrow">▶</span>
+    <h2>变动记录</h2>
+    <span id="logCount" style="font-size:12px;color:#94a3b8"></span>
+  </div>
+  <div class="log-list" id="logList"></div>
+</div>
+
+<!-- Rules -->
+<div class="rules-section">
+  <h3>积分规则说明</h3>
+  <table>
+    <tr><td>云顶</td><td>参加宝藏 +10 分，未参加宝藏 −10 分</td></tr>
+    <tr><td>主宰</td><td>前 3 名 +5 分，4–10 名 +3 分，11–20 名 +1 分，21–30 名不加分</td></tr>
+    <tr><td>战域</td><td>前 3 名 +5 分，4–10 名 +3 分，11–20 名 +1 分，21–30 名不加分</td></tr>
+    <tr><td>熔火</td><td>上车 +1 分，未上车不加分</td></tr>
+    <tr><td>争霸</td><td>淘汰赛小组 8 强 +1 分，分区 8 强 +3 分，4 强 +5 分，冠军 +10 分</td></tr>
+    <tr><td>巅峰</td><td>小组成员 +3 分，8 强 +5 分，4 强 +10 分，冠军 +20 分</td></tr>
+    <tr><td>活跃度</td><td>前 3 名 +5 分，4–10 名 +3 分，11–20 名 +1 分，21–30 名不加分</td></tr>
+  </table>
+</div>
+
+<div class="import-info">
+  <p>导入 CSV 格式：表头为 <code>用户名称,加分字段名称</code>，每条记录为该用户在对应字段上累加默认分值。字段名称为：云顶 / 主宰 / 战域 / 熔火 / 争霸 / 巅峰 / 活跃度。</p>
+</div>
+
+<script>
+const STORAGE_KEY = 'scoreboard_data';
+const LOG_KEY = 'scoreboard_log';
+const SCORE_FIELDS = ['yunding', 'zhuzai', 'zhanyu', 'ronghuo', 'zhengba', 'dianfeng', 'huoyue'];
+const FIELD_LABEL_MAP = { 'yunding':'云顶', 'zhuzai':'主宰', 'zhanyu':'战域', 'ronghuo':'熔火', 'zhengba':'争霸', 'dianfeng':'巅峰', 'huoyue':'活跃度' };
+const LABEL_TO_KEY = { '云顶':'yunding', '主宰':'zhuzai', '战域':'zhanyu', '熔火':'ronghuo', '争霸':'zhengba', '巅峰':'dianfeng', '活跃度':'huoyue' };
+const DEFAULT_INC = { yunding:10, zhuzai:5, zhanyu:5, ronghuo:1, zhengba:5, dianfeng:10, huoyue:5 };
+
+function loadJSON(key) { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : null; } catch(e){ return null; } }
+function saveJSON(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
+
+// --- Data ---
+function defaultData() {
+  return [
+    { name:'玩家一', level:'S', yunding:90, zhuzai:85, zhanyu:78, ronghuo:92, zhengba:88, dianfeng:80, huoyue:95 },
+    { name:'玩家二', level:'A', yunding:70, zhuzai:75, zhanyu:82, ronghuo:68, zhengba:73, dianfeng:76, huoyue:88 },
+    { name:'玩家三', level:'B', yunding:55, zhuzai:60, zhanyu:48, ronghuo:65, zhengba:52, dianfeng:58, huoyue:70 },
+  ];
+}
+
+let data = loadJSON(STORAGE_KEY) || defaultData();
+let sortTimer = null;
+
+function calcTotal(row) { return SCORE_FIELDS.reduce((s,f) => s + (Number(row[f])||0), 0); }
+
+function sortData() { data.sort((a,b) => calcTotal(b) - calcTotal(a)); }
+
+function render() {
+  sortData();
+  saveJSON(STORAGE_KEY, data);
+  const tbody = document.getElementById('tbody');
+  const em = document.getElementById('emptyMsg');
+  if (!data.length) { tbody.innerHTML=''; em.style.display='block'; renderLog(); return; }
+  em.style.display='none';
+  tbody.innerHTML = data.map((row,i) => {
+    const t = calcTotal(row);
+    const cells = ['yunding','zhuzai','zhanyu','ronghuo','zhengba','dianfeng','huoyue'].map(f =>
+      `<td class="col-score"><input class="score-input" type="number" min="0" value="${row[f]??''}" data-idx="${i}" data-field="${f}" oninput="onScoreChange(event)"></td>`
+    ).join('');
+    return `<tr>
+      <td class="col-seq">${i+1}</td>
+      <td class="col-name"><input type="text" value="${esc(row.name)}" data-idx="${i}" data-field="name" oninput="onFieldChange(event)"></td>
+      <td class="col-level"><input type="text" value="${esc(row.level)}" data-idx="${i}" data-field="level" oninput="onFieldChange(event)"></td>
+      ${cells}
+      <td class="col-total">${t}</td>
+      <td><button class="btn-del" data-idx="${i}" onclick="deleteRow(event)" title="删除">&times;</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function debouncedRender() { clearTimeout(sortTimer); sortTimer = setTimeout(render, 80); }
+
+// --- Log ---
+let changeLog = loadJSON(LOG_KEY) || [];
+
+function addLog(type, msg) {
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  const time = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  changeLog.unshift({ time, type, msg });
+  if (changeLog.length > 500) changeLog.length = 500;
+  saveJSON(LOG_KEY, changeLog);
+  renderLog();
+}
+
+function renderLog() {
+  const list = document.getElementById('logList');
+  const cnt = document.getElementById('logCount');
+  cnt.textContent = changeLog.length ? `(${changeLog.length} 条)` : '';
+  if (!changeLog.length) { list.innerHTML = '<div class="log-item" style="color:#94a3b8">暂无记录</div>'; return; }
+  list.innerHTML = changeLog.map(l =>
+    `<div class="log-item"><span class="log-time">${l.time}</span><span class="log-text log-type-${l.type}">${esc(l.msg)}</span></div>`
+  ).join('');
+}
+
+let logOpen = false;
+function toggleLog() {
+  logOpen = !logOpen;
+  document.getElementById('logList').classList.toggle('show', logOpen);
+  document.getElementById('logArrow').classList.toggle('open', logOpen);
+  if (logOpen) renderLog();
+}
+
+// --- Score change ---
+function onScoreChange(e) {
+  const idx = Number(e.target.dataset.idx);
+  const field = e.target.dataset.field;
+  const oldVal = data[idx][field];
+  const newVal = Number(e.target.value) || 0;
+  data[idx][field] = newVal;
+  if (oldVal !== newVal) {
+    addLog('add', `${data[idx].name || '(空)'} 的「${FIELD_LABEL_MAP[field]}」: ${oldVal} → ${newVal}`);
+  }
+  debouncedRender();
+}
+
+function onFieldChange(e) {
+  const idx = Number(e.target.dataset.idx);
+  data[idx][e.target.dataset.field] = e.target.value;
+  saveJSON(STORAGE_KEY, data);
+}
+
+function addRow() {
+  const row = { name:'', level:'' };
+  SCORE_FIELDS.forEach(f => row[f]=0);
+  data.push(row);
+  addLog('add', '添加新行');
+  render();
+}
+
+function deleteRow(e) {
+  const idx = Number(e.target.dataset.idx);
+  const name = data[idx].name || '(空)';
+  data.splice(idx, 1);
+  addLog('del', `删除「${name}」`);
+  render();
+}
+
+function resetAll() {
+  if (!data.length) return;
+  if (confirm('确定清空全部数据？此操作不可恢复。')) {
+    data = [];
+    addLog('del', '清空全部数据');
+    render();
+  }
+}
+
+// --- Import (incremental) ---
+function handleImport() { document.getElementById('fileInput').click(); }
+
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const lines = ev.target.result.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length < 2) { alert('CSV 至少需要表头 + 1 行数据'); e.target.value=''; return; }
+    const header = lines[0].split(',').map(h => h.trim());
+    if (header[0] !== '用户名称' || header[1] !== '加分字段名称') {
+      alert('表头格式错误，应为：用户名称,加分字段名称'); e.target.value=''; return;
+    }
+    let added = 0;
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',').map(c => c.trim());
+      if (cols.length < 2 || !cols[0] || !cols[1]) continue;
+      const name = cols[0];
+      const fieldLabel = cols[1];
+      const key = LABEL_TO_KEY[fieldLabel];
+      if (!key) continue;
+      const inc = DEFAULT_INC[key];
+      // find user by name
+      let row = data.find(r => r.name === name);
+      if (!row) {
+        row = { name, level:'' };
+        SCORE_FIELDS.forEach(f => row[f]=0);
+        data.push(row);
+      }
+      row[key] = (Number(row[key])||0) + inc;
+      added++;
+      addLog('import', `导入: ${name}「${fieldLabel}」+${inc}`);
+    }
+    if (added > 0) {
+      render();
+      addLog('import', `共导入 ${added} 条事件记录`);
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+  e.target.value = '';
+}
+
+// --- Export ---
+function exportCSV() {
+  if (!data.length) { alert('暂无数据可导出'); return; }
+  const header = ['用户名称','等级','云顶','主宰','战域','熔火','争霸','巅峰','活跃度','总分'];
+  const rows = data.map(r => [
+    r.name, r.level,
+    r.yunding||0, r.zhuzai||0, r.zhanyu||0, r.ronghuo||0, r.zhengba||0, r.dianfeng||0, r.huoyue||0,
+    calcTotal(r)
+  ]);
+  const csv = [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=UTF-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '积分排行表_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+  addLog('add', '导出完整数据 CSV');
+}
+
+render();
+renderLog();
+</script>
+</body>
+</html>
